@@ -4,7 +4,39 @@ import asyncio
 import json
 import aiosqlite
 
-DB_PATH = os.path.join(os.path.dirname(__file__), "expenses.db")
+import shutil
+import sqlite3
+import tempfile
+
+# The package folder is read-only on hosted deployments, so keep the database
+# in a writable location. Override with EXPENSE_DB_PATH (e.g. a persistent volume).
+BUNDLED_DB_PATH = os.path.join(os.path.dirname(__file__), "expenses.db")
+DB_PATH = os.environ.get(
+    "EXPENSE_DB_PATH",
+    os.path.join(tempfile.gettempdir(), "expensetracker", "expenses.db"),
+)
+
+
+def _prepare_db():
+    """Create the writable DB (seeded from the bundled copy) and its table."""
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    if not os.path.exists(DB_PATH) and os.path.exists(BUNDLED_DB_PATH):
+        shutil.copyfile(BUNDLED_DB_PATH, DB_PATH)
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute('''
+            CREATE TABLE IF NOT EXISTS expenses (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                date TEXT NOT NULL,
+                amount REAL NOT NULL,
+                category TEXT NOT NULL,
+                subcategory TEXT DEFAULT '',
+                note TEXT DEFAULT ''
+            )
+        ''')
+
+
+# Runs on import, so hosts that load `mcp` without __main__ still get a ready DB.
+_prepare_db()
 CATEGORIES_PATH = os.path.join(os.path.dirname(__file__), "categories.json")
 
 mcp = FastMCP(name="Remote-ExpenseTracker")
