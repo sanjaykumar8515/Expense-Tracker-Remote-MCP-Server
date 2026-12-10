@@ -1,0 +1,19 @@
+[project]
+name = "expensetracker-mcp-remote-server"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Sanjay Kumar", email = "sanjaykumar8515@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "fastmcp>=4.2.7",
+]
+
+[project.scripts]
+expensetracker-mcp-remote-server = "expensetracker_mcp_remote_server:main"
+
+[build-system]
+requires = ["uv_build>=0.12.9,<0.13.0"]
+build-backend = "uv_build"
