@@ -1,16 +1,16 @@
 from fastmcp import FastMCP
 import os
-import sqlite3
+import aiosqlite3
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "expenses.db")
 CATEGORIES_PATH = os.path.join(os.path.dirname(__file__), "categories.json")
 
 mcp = FastMCP(name="Remote-ExpenseTracker")
 
-def init_db():
-    with sqlite3.connect(DB_PATH) as conn:
-        cursor = conn.cursor()
-        cursor.execute('''
+async def init_db():
+    async with aiosqlite3.connect(DB_PATH) as conn:
+        cursor = await conn.cursor()
+        await cursor.execute('''
             CREATE TABLE IF NOT EXISTS expenses (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 date TEXT NOT NULL,
@@ -22,10 +22,11 @@ def init_db():
         ''')
         conn.commit()
 
-init_db()
+async def main():
+    await init_db()
 
 @mcp.tool
-def add_expense(date: str, amount: float, category: str, subcategory: str = '', note: str = '') -> dict:
+async def add_expense(date: str, amount: float, category: str, subcategory: str = '', note: str = '') -> dict:
     """Add a new expense to the database."""
     with sqlite3.connect(DB_PATH) as conn:
         cursor = conn.cursor()
@@ -38,11 +39,11 @@ def add_expense(date: str, amount: float, category: str, subcategory: str = '', 
 
 
 @mcp.tool
-def list_expenses(start_date:str=None, end_date:str=None):
+async def list_expenses(start_date:str=None, end_date:str=None):
     """List expenses within an inclusive date range."""
-    with sqlite3.connect(DB_PATH) as conn:
-        cursor = conn.cursor()
-        cursor.execute(
+    async with aiosqlite3.connect(DB_PATH) as conn:
+        cursor = await conn.cursor()
+        await cursor.execute(
             """
             SELECT id, date, amount,category,subcategory, note
             FROM expenses
@@ -56,10 +57,10 @@ def list_expenses(start_date:str=None, end_date:str=None):
 
 
 @mcp.tool
-def summarize(start_date:str=None, end_date:str=None, category:str=None):
+async def summarize(start_date:str=None, end_date:str=None, category:str=None):
     """Summarize expenses by category within an inclusive date range."""
-    with sqlite3.connect(DB_PATH) as conn:
-        cursor = conn.cursor()
+    async with aiosqlite3.connect(DB_PATH) as conn:
+        cursor = await conn.cursor()
         query = (
             """
             SELECT category, SUM(amount) as total
@@ -75,15 +76,15 @@ def summarize(start_date:str=None, end_date:str=None, category:str=None):
 
         query += " GROUP BY category ORDER BY category ASC"
 
-        cursor.execute(query, params)
+        await cursor.execute(query, params)
         cols = [column[0] for column in cursor.description]
-        return [dict(zip(cols, row)) for row in cursor.fetchall()]
+        return [dict(zip(cols, row)) for row in await cursor.fetchall()]
 
 @mcp.tool
-def update_expense(expense_id:int, date:str=None, amount:float=None, category:str=None, subcategory:str=None, note:str=None) -> dict:
+async def update_expense(expense_id:int, date:str=None, amount:float=None, category:str=None, subcategory:str=None, note:str=None) -> dict:
     """Update an existing expense in the database."""
-    with sqlite3.connect(DB_PATH) as conn:
-        cursor = conn.cursor()
+    async with aiosqlite3.connect(DB_PATH) as conn:
+        cursor = await conn.cursor()
         fields = []
         params = []
 
@@ -108,29 +109,32 @@ def update_expense(expense_id:int, date:str=None, amount:float=None, category:st
 
         params.append(expense_id)
         query = f"UPDATE expenses SET {', '.join(fields)} WHERE id = ?"
-        cursor.execute(query, params)
-        conn.commit()
+        await cursor.execute(query, params)
+        await conn.commit()
         return {"status": "expense updated successfully", "updated_count": cursor.rowcount}
 
 @mcp.tool
-def delete_expense(amount:float, category:str) -> dict:
+async def delete_expense(amount:float, category:str) -> dict:
     """Delete an expense from the database based on amount and category."""
-    with sqlite3.connect(DB_PATH) as conn:
-        cursor = conn.cursor()
-        cursor.execute('''
+    async with aiosqlite3.connect(DB_PATH) as conn:
+        cursor = await conn.cursor()
+        await cursor.execute('''
             DELETE FROM expenses
             WHERE amount = ? AND category = ?
         ''', (amount, category))
-        conn.commit()
+        await conn.commit()
         return {"status": "expense deleted successfully", "deleted_count": cursor.rowcount}
     
 
 @mcp.resource("expense://categories", mime_type="application/json")
-def categories():
+async def categories():
     """Return the list of categories from the categories.json file."""
-    with open(CATEGORIES_PATH, "r", encoding="utf-8") as f:
-        return f.read()
-    
+    async with aiosqlite3.connect(CATEGORIES_PATH) as conn:
+        cursor = await conn.cursor()
+        await cursor.execute("SELECT * FROM categories")
+        cols = [column[0] for column in cursor.description]
+        return [dict(zip(cols, row)) for row in await cursor.fetchall()]
+
 if __name__ == "__main__":
     # Start the FastMCP server
     mcp.start(host="0.0.0.0", port=8000, transport="http") 

@@ -21,6 +21,14 @@ wheels = [
 ]
 
 [[package]]
+name = "aiosqlite3"
+version = "0.3.0"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/65/32/710f34af8c0819480c32479441437fdf4dbdd0a9027c2bf0646c1289f8cb/aiosqlite3-0.3.0-py3-none-any.whl", hash = "sha256:11efa1b61bdf621f1ba5568bd4ac7db6387b49cf11f4b99f6aa5e6668591ae85", size = 35684, upload-time = "2018-07-27T08:40:39.08Z" },
+]
+
+[[package]]
 name = "annotated-types"
 version = "0.8.0"
 source = { registry = "https://pypi.org/simple" }
@@ -321,11 +329,15 @@ name = "expensetracker-mcp-remote-server"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "aiosqlite3" },
     { name = "fastmcp" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "fastmcp", specifier = ">=4.2.7" }]
+requires-dist = [
+    { name = "aiosqlite3", specifier = ">=0.3.0" },
+    { name = "fastmcp", specifier = ">=4.2.7" },
+]
 
 [[package]]
 name = "fastmcp"
